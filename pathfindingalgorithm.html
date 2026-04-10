@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tactical Route Optimizer</title>
+  <style>
+    :root {
+      --bg: #070c10;
+      --panel: #0d161d;
+      --panel-2: #111f28;
+      --line: #1f3744;
+      --text: #d6e8f2;
+      --muted: #7e9aaa;
+      --cyan: #66e6ff;
+      --cyan-soft: #4bbbd1;
+      --amber: #ffbf52;
+      --danger: #ff5f6d;
+      --ok: #49ff9f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 700px at 20% -10%, #133042 0%, transparent 60%),
+        radial-gradient(900px 600px at 100% 120%, #1c2f22 0%, transparent 50%),
+        var(--bg);
+      display: grid;
+      place-items: center;
+      letter-spacing: 0.02em;
+    }
+
+    .hud {
+      width: min(920px, 96vw);
+      border: 1px solid var(--line);
+      background: linear-gradient(160deg, rgba(14, 24, 31, 0.96), rgba(8, 14, 20, 0.96));
+      box-shadow:
+        0 0 0 1px rgba(102, 230, 255, 0.08) inset,
+        0 0 30px rgba(15, 38, 56, 0.5);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hud::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(to bottom, rgba(102, 230, 255, 0.05) 1px, transparent 1px);
+      background-size: 100% 4px;
+      opacity: 0.22;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(17, 31, 40, 0.9), rgba(9, 18, 24, 0.9));
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #dcf7ff;
+      text-shadow: 0 0 12px rgba(102, 230, 255, 0.25);
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      color: var(--amber);
+      border: 1px solid rgba(255, 191, 82, 0.45);
+      padding: 4px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      background: rgba(255, 191, 82, 0.07);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px 10px;
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: var(--text);
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #152631, #101b23);
+      border-radius: 8px;
+      transition: 140ms ease;
+    }
+
+    button {
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #e8fbff;
+      box-shadow: 0 0 0 1px rgba(102, 230, 255, 0.05) inset;
+    }
+
+    button:hover {
+      border-color: rgba(102, 230, 255, 0.7);
+      box-shadow:
+        0 0 14px rgba(102, 230, 255, 0.17),
+        0 0 0 1px rgba(102, 230, 255, 0.12) inset;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+      background: linear-gradient(180deg, #13212b, #0e1921);
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+    }
+
+    input {
+      width: 80px;
+      padding: 6px 7px;
+      outline: none;
+      color: #d9f6ff;
+      border-color: #274555;
+      background: #0c151c;
+    }
+
+    input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(102, 230, 255, 0.14);
+    }
+
+    #status {
+      margin: 2px 16px 12px;
+      padding: 10px 12px;
+      border: 1px solid #1f3642;
+      border-radius: 8px;
+      color: #b4ccd8;
+      background: linear-gradient(180deg, rgba(16, 28, 36, 0.82), rgba(12, 21, 28, 0.82));
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.86rem;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-wrap {
+      padding: 0 16px 16px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      background:
+        linear-gradient(0deg, rgba(102, 230, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(102, 230, 255, 0.04) 1px, transparent 1px),
+        #081116;
+      background-size: 22px 22px, 22px 22px, auto;
+      border: 1px solid #2a4a5b;
+      border-radius: 10px;
+      box-shadow:
+        0 0 0 1px rgba(102, 230, 255, 0.08) inset,
+        0 0 24px rgba(8, 29, 43, 0.65);
+    }
+
+    .footer {
+      padding: 0 16px 14px;
+      color: #6f8b9b;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+    }
+  </style>
+</head>
+<body>
+<main class="hud">
+  <div class="header">
+    <h2 class="title">Tactical Route Optimizer</h2>
+    <span class="badge">Command Link Active</span>
+  </div>
+
+  <div class="controls">
+    <button onclick="generateCities()">Generate Sector</button>
+    <button onclick="solveTSP()">Run Optimization</button>
+    <label class="field">
+      Nodes
+      <input id="cityCount" type="number" min="4" max="400" value="60">
+    </label>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas" width="600" height="400"></canvas>
+  </div>
+
+  <div class="footer">Realtime heuristic optimization with tactical motion feed</div>
+</main>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const cityCountInput = document.getElementById("cityCount");
+
+let cities = [];
+let bestPath = [];
+let bestDistance = Infinity;
+let distanceMatrix = [];
+
+// --- smooth rendering state ---
+let rafId = null;
+let solving = false;
+let currentTestPath = [];
+let iterationsDone = 0;
+let iterationsTotal = 0;
+let currentFlowPhase = 0;
+let lastFrameMs = 0;
+let bestPulseUntilMs = 0;
+let lastLayoutSignature = "";
+let cachedBestPath = null;
+let cachedBestDistance = Infinity;
+
+// Animated "best path" drawing (smooth line reveal)
+let bestAnimFrom = [];
+let bestAnimTo = [];
+let bestAnimStartMs = 0;
+let bestAnimDurationMs = 450;
+
+// Generate random cities
+function generateCities() {
+  cities = [];
+  bestPath = [];
+  bestDistance = Infinity;
+  distanceMatrix = [];
+  currentTestPath = [];
+  solving = false;
+  iterationsDone = 0;
+  iterationsTotal = 0;
+  currentFlowPhase = 0;
+  lastFrameMs = 0;
+  bestPulseUntilMs = 0;
+  lastLayoutSignature = "";
+  cachedBestPath = null;
+  cachedBestDistance = Infinity;
+  if (rafId != null) cancelAnimationFrame(rafId);
+  rafId = null;
+
+  const requestedCount = Number(cityCountInput?.value ?? 60);
+  const count = Math.max(4, Math.min(400, Number.isFinite(requestedCount) ? requestedCount : 60));
+  if (cityCountInput) cityCountInput.value = String(count);
+
+  for (let i = 0; i < count; i++) {
+      cities.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height
+    });
+  }
+
+  draw();
+  if (statusEl) statusEl.textContent = "Ready.";
+}
+
+function getLayoutSignature() {
+  return cities.map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`).join("|");
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function drawRoute(path, { strokeStyle, lineWidth, alpha, revealT = 1 } = {}) {
+  if (!path || path.length === 0) return;
+
+  ctx.save();
+  ctx.globalAlpha = alpha ?? 1;
+  ctx.strokeStyle = strokeStyle ?? "lime";
+  ctx.lineWidth = lineWidth ?? 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Reveal the polyline smoothly along its total length
+  const edges = path.length; // includes closing edge to start
+  const totalSegs = edges;
+  const scaled = Math.max(0, Math.min(1, revealT)) * totalSegs;
+  const fullSegs = Math.floor(scaled);
+  const partial = scaled - fullSegs;
+
+  ctx.beginPath();
+  ctx.moveTo(cities[path[0]].x, cities[path[0]].y);
+
+  // Full segments
+  for (let i = 1; i <= Math.min(fullSegs, path.length - 1); i++) {
+    ctx.lineTo(cities[path[i]].x, cities[path[i]].y);
+  }
+
+  // If we still have more to reveal, draw a partial segment
+  if (fullSegs < path.length) {
+    const fromIdx = Math.min(fullSegs, path.length - 1);
+    const toIdx = fromIdx + 1;
+    if (toIdx < path.length) {
+      const a = cities[path[fromIdx]];
+      const b = cities[path[toIdx]];
+      ctx.lineTo(lerp(a.x, b.x, partial), lerp(a.y, b.y, partial));
+    } else {
+      // closing segment back to start
+      const a = cities[path[path.length - 1]];
+      const b = cities[path[0]];
+      ctx.lineTo(lerp(a.x, b.x, partial), lerp(a.y, b.y, partial));
+    }
+  } else if (fullSegs >= path.length) {
+    // fully revealed: close loop
+    ctx.lineTo(cities[path[0]].x, cities[path[0]].y);
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getPointOnRoute(path, t) {
+  if (!path || path.length === 0) return null;
+  const n = path.length;
+  const scaled = (((t % 1) + 1) % 1) * n;
+  const seg = Math.floor(scaled);
+  const frac = scaled - seg;
+  const fromIdx = seg % n;
+  const toIdx = (seg + 1) % n;
+  const a = cities[path[fromIdx]];
+  const b = cities[path[toIdx]];
+  return { x: lerp(a.x, b.x, frac), y: lerp(a.y, b.y, frac) };
+}
+
+// Draw cities and overlays (current test + best)
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Faint current route + moving sweep to make search motion visible.
+  drawRoute(currentTestPath, { strokeStyle: "#7aa7ff", lineWidth: 1.2, alpha: 0.16, revealT: 1 });
+  const sweepT = currentFlowPhase % 1;
+  const sweepTail = Math.max(0, sweepT - 0.16);
+  drawRoute(currentTestPath, { strokeStyle: "#7aa7ff", lineWidth: 2.5, alpha: 0.55, revealT: sweepT });
+  if (sweepTail > 0) {
+    // Carve out the tail so only a short moving segment remains highlighted.
+    drawRoute(currentTestPath, { strokeStyle: "#222", lineWidth: 2.9, alpha: 1, revealT: sweepTail });
+  }
+
+  // Smooth-reveal best path when it improves
+  let revealT = 1;
+  if (bestAnimTo && bestAnimTo.length > 0 && bestAnimStartMs) {
+    const t = (performance.now() - bestAnimStartMs) / bestAnimDurationMs;
+    revealT = easeInOutCubic(Math.max(0, Math.min(1, t)));
+  }
+  const now = performance.now();
+  const pulse = now < bestPulseUntilMs ? (bestPulseUntilMs - now) / 350 : 0;
+  drawRoute(bestAnimTo.length ? bestAnimTo : bestPath, {
+    strokeStyle: "lime",
+    lineWidth: 2.5 + pulse * 1.1,
+    alpha: 0.95,
+    revealT
+  });
+
+  const marker = getPointOnRoute(currentTestPath, currentFlowPhase);
+  if (marker) {
+    ctx.beginPath();
+    ctx.arc(marker.x, marker.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#9bc2ff";
+    ctx.fill();
+  }
+
+  // Draw cities
+  for (let city of cities) {
+    ctx.beginPath();
+    ctx.arc(city.x, city.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "red";
+    ctx.fill();
+  }
+
+  // HUD
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = "#e6e6e6";
+  ctx.font = "12px system-ui, Arial, sans-serif";
+  const iterText = iterationsTotal
+    ? `Iterations: ${iterationsDone.toLocaleString()} / ${iterationsTotal.toLocaleString()}`
+    : `Iterations: ${iterationsDone.toLocaleString()}`;
+  const distText = Number.isFinite(bestDistance) ? `Best: ${bestDistance.toFixed(2)}` : "Best: —";
+  ctx.fillText(iterText, 10, 18);
+  ctx.fillText(distText, 10, 34);
+  ctx.restore();
+}
+
+function buildDistanceMatrix() {
+  const n = cities.length;
+  distanceMatrix = Array.from({ length: n }, () => new Float64Array(n));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx = cities[i].x - cities[j].x;
+      const dy = cities[i].y - cities[j].y;
+      const d = Math.hypot(dx, dy);
+      distanceMatrix[i][j] = d;
+      distanceMatrix[j][i] = d;
+    }
+  }
+}
+
+function routeDistance(order) {
+  let sum = 0;
+  for (let i = 0; i < order.length - 1; i++) {
+    sum += distanceMatrix[order[i]][order[i + 1]];
+  }
+  sum += distanceMatrix[order[order.length - 1]][order[0]];
+  return sum;
+}
+
+function nearestNeighborTour(startIdx = 0) {
+  const n = cities.length;
+  const used = new Uint8Array(n);
+  const route = new Array(n);
+  let current = startIdx;
+  route[0] = current;
+  used[current] = 1;
+
+  for (let i = 1; i < n; i++) {
+    let best = -1;
+    let bestD = Infinity;
+    for (let j = 0; j < n; j++) {
+      if (used[j]) continue;
+      const d = distanceMatrix[current][j];
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
+    }
+    route[i] = best;
+    used[best] = 1;
+    current = best;
+  }
+  return route;
+}
+
+function twoOptDelta(route, i, k) {
+  const n = route.length;
+  const a = route[(i - 1 + n) % n];
+  const b = route[i];
+  const c = route[k];
+  const d = route[(k + 1) % n];
+
+  const oldCost = distanceMatrix[a][b] + distanceMatrix[c][d];
+  const newCost = distanceMatrix[a][c] + distanceMatrix[b][d];
+  return oldCost - newCost; // positive means improvement
+}
+
+function applyTwoOpt(route, i, k) {
+  while (i < k) {
+    const temp = route[i];
+    route[i] = route[k];
+    route[k] = temp;
+    i++;
+    k--;
+  }
+}
+
+// Solve TSP
+function solveTSP() {
+  if (cities.length === 0) return;
+  if (cities.length < 4) return;
+
+  const layoutSignature = getLayoutSignature();
+  const hasCachedForSameLayout =
+    lastLayoutSignature === layoutSignature &&
+    Array.isArray(cachedBestPath) &&
+    cachedBestPath.length === cities.length;
+
+  buildDistanceMatrix();
+
+  let currentPath = hasCachedForSameLayout
+    ? [...cachedBestPath]
+    : nearestNeighborTour(Math.floor(Math.random() * cities.length));
+  let currentDistance = routeDistance(currentPath);
+  currentTestPath = [...currentPath];
+  bestPath = [...currentPath];
+  bestAnimTo = [...currentPath];
+  bestDistance = currentDistance;
+
+  const n = cities.length;
+  const restartThreshold = Math.max(200, n * 8);
+  let noImproveCount = 0;
+
+  // Work budget: keep UI smooth while scaling to larger city counts.
+  iterationsDone = 0;
+  iterationsTotal = Math.min(1_200_000, Math.max(20_000, n * n * 100));
+  solving = true;
+  if (rafId != null) cancelAnimationFrame(rafId);
+  rafId = null;
+  if (statusEl) {
+    statusEl.textContent = hasCachedForSameLayout
+      ? `Refining cached route… 0 / ${iterationsTotal.toLocaleString()} iterations`
+      : `Solving… 0 / ${iterationsTotal.toLocaleString()} iterations`;
+  }
+
+  // draw loop (keeps animation smooth even if best doesn't change)
+  function renderLoop() {
+    const now = performance.now();
+    if (!lastFrameMs) lastFrameMs = now;
+    const dt = now - lastFrameMs;
+    lastFrameMs = now;
+    currentFlowPhase = (currentFlowPhase + dt * 0.00018 * Math.max(10, cities.length)) % 1;
+
+    draw();
+    if (solving) {
+      rafId = requestAnimationFrame(renderLoop);
+    } else {
+      rafId = null; // ensure we stop cleanly
+    }
+  }
+  renderLoop();
+
+  function step() {
+    const frameStart = performance.now();
+    while (performance.now() - frameStart < 10 && iterationsDone < iterationsTotal) {
+      const i = 1 + Math.floor(Math.random() * (n - 2));
+      const k = i + 1 + Math.floor(Math.random() * (n - i - 1));
+      const gain = twoOptDelta(currentPath, i, k);
+      iterationsDone++;
+
+      if (gain > 1e-9) {
+        applyTwoOpt(currentPath, i, k);
+        currentDistance -= gain;
+        currentTestPath = [...currentPath];
+        noImproveCount = 0;
+
+        if (currentDistance < bestDistance) {
+          bestDistance = currentDistance;
+          bestPath = [...currentPath];
+          bestAnimFrom = bestAnimTo.length ? bestAnimTo : bestPath;
+          bestAnimTo = [...bestPath];
+          bestAnimStartMs = performance.now();
+          bestPulseUntilMs = bestAnimStartMs + 350;
+        }
+      } else {
+        noImproveCount++;
+      }
+
+      if (noImproveCount > restartThreshold) {
+        currentPath = nearestNeighborTour(Math.floor(Math.random() * n));
+        currentDistance = routeDistance(currentPath);
+        currentTestPath = [...currentPath];
+        noImproveCount = 0;
+      }
+    }
+
+    if (statusEl && (iterationsDone === 1 || iterationsDone % 2500 === 0)) {
+      statusEl.textContent = `Solving… ${iterationsDone.toLocaleString()} / ${iterationsTotal.toLocaleString()} iterations`;
+    }
+
+    if (iterationsDone >= iterationsTotal) {
+      solving = false;
+      // Keep the shorter route between prior cached result and this run.
+      if (hasCachedForSameLayout && cachedBestDistance < bestDistance) {
+        bestDistance = cachedBestDistance;
+        bestPath = [...cachedBestPath];
+      }
+
+      bestAnimTo = bestPath;
+      bestAnimStartMs = performance.now();
+      lastLayoutSignature = layoutSignature;
+      cachedBestPath = [...bestPath];
+      cachedBestDistance = bestDistance;
+      draw();
+      if (statusEl) {
+        statusEl.textContent =
+          `Done. Iterations required: ${iterationsDone.toLocaleString()} (of ${iterationsTotal.toLocaleString()}). ` +
+          `Saved shortest distance: ${bestDistance.toFixed(2)}`;
+      }
+      console.log("Iterations required:", iterationsDone, "/", iterationsTotal);
+      console.log("Best Distance:", bestDistance.toFixed(2));
+      return;
+    }
+    setTimeout(step, 0);
+  }
+
+  step();
+}
+</script>
+
+</body>
+</html>
